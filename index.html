@@ -112,11 +112,39 @@
   .toast { position:fixed; bottom:22px; left:50%; transform:translate(-50%,10px); background:var(--side); color:#fff; padding:10px 16px; border-radius:10px; opacity:0; transition:.2s; pointer-events:none; z-index:20; }
   .toast.show { opacity:1; transform:translate(-50%,0); }
 
+  /* Haikei-style layered waves behind the page header */
+  .stage { position:relative; }
+  .waves { position:absolute; inset:0 0 auto 0; height:230px; pointer-events:none; overflow:hidden; }
+  .waves svg { width:100%; height:100%; display:block; }
+  .waves .w3 { animation:float 9s ease-in-out infinite alternate; }
+  .waves .w2 { animation:float 12s ease-in-out infinite alternate-reverse; }
+  .view { position:relative; }
+  aside { overflow:hidden; }
+  .blob { position:absolute; width:260px; inset-inline-start:-70px; bottom:-90px; opacity:.55; pointer-events:none; animation:spin 40s linear infinite; }
+  .plan { position:relative; }
+
+  /* Motion-style entrances: blur-fade-up with stagger, bars grow, count-up numbers (JS) */
+  .head, .card { animation:rise .55s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i,0) * 55ms); }
+  .bar i { transform-origin:bottom; animation:grow .8s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i,0) * 70ms + 200ms); }
+  .feed li { animation:rise .5s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i,0) * 80ms + 250ms); }
+  .still .head, .still .card, .still .bar i, .still .feed li { animation:none; }
+  .kpi, .cust, .cov button { transition:transform .2s, box-shadow .2s; }
+  .kpi:hover, .cust:hover, .cov button:hover { transform:translateY(-2px); box-shadow:0 10px 26px rgba(30,35,90,.09); }
+  .menu.open { animation:pop .16s ease-out; }
+  aside a { transition:background .15s, color .15s; }
+  @keyframes rise { from { opacity:0; transform:translateY(12px); filter:blur(5px); } }
+  @keyframes grow { from { transform:scaleY(0); } }
+  @keyframes pop { from { opacity:0; transform:translateY(-4px) scale(.98); } }
+  @keyframes float { to { transform:translateY(10px); } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration:.35s; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+
   @media (max-width:980px) { .kpis { grid-template-columns:repeat(2,1fr); } .grid2, .settings { grid-template-columns:1fr; } .cov { grid-template-columns:repeat(2,1fr); } }
   @media (max-width:760px) {
     .app { grid-template-columns:1fr; }
     aside { position:static; height:auto; flex-direction:row; overflow-x:auto; padding:8px; }
-    .logo, .plan { display:none; } aside a { white-space:nowrap; }
+    .logo, .plan, .blob { display:none; } aside a { white-space:nowrap; }
     .topbar { padding:10px 14px; } .view { padding:18px 14px; } .avatar { display:none; }
   }
 </style>
@@ -225,23 +253,23 @@ const VIEWS = {
     const due = INVOICES.filter(i => i[4] !== "paid").reduce((a, i) => a + i[3], 0);
     const overdue = INVOICES.filter(i => i[4] === "overdue").length;
     const max = Math.max(...REVENUE);
-    const kpi = (label, value, delta) => `<div class="card kpi"><span>${T(label)}</span><b>${value}</b>${delta == null ? "" : `<em class="${delta < 0 ? "down" : ""}">${T("kpi.vsLast", { pct: pct(delta) })}</em>`}</div>`;
+    const kpi = (label, to, kind, delta) => `<div class="card kpi"><span>${T(label)}</span><b data-to="${to}" data-kind="${kind}">${kind === "money" ? money(to) : num(to)}</b>${delta == null ? "" : `<em class="${delta < 0 ? "down" : ""}">${T("kpi.vsLast", { pct: pct(delta) })}</em>`}</div>`;
     const actText = ([type, c, inv]) => T(`activity.${type}`, { customer:`<b>${esc(CUSTOMERS[c].name)}</b>`, invoice: inv || "" });
     return `
       <div class="head"><div><h1>${T("dash.welcome", { name:"Priya" })}</h1><p class="sub">${T("dash.subtitle")}</p></div>
         <button class="btn primary" data-go="invoices">${icon("plus")}${T("btn.new")}</button></div>
       <div class="kpis">
-        ${kpi("kpi.revenue", money(REVENUE[5]), REVENUE[5] / REVENUE[4] - 1)}
-        ${kpi("kpi.customers", num(128), 0.032)}
-        ${kpi("kpi.due", money(due), -0.081)}
-        ${kpi("kpi.overdue", num(overdue))}
+        ${kpi("kpi.revenue", REVENUE[5], "money", REVENUE[5] / REVENUE[4] - 1)}
+        ${kpi("kpi.customers", 128, "num", 0.032)}
+        ${kpi("kpi.due", due, "money", -0.081)}
+        ${kpi("kpi.overdue", overdue, "num")}
       </div>
       <div class="grid2">
         <div class="card"><h3>${T("chart.title")}</h3><div class="chart">
-          ${REVENUE.map((v, i) => `<div class="bar"><b>${money(v, { notation:"compact", maximumFractionDigits:1 })}</b><i style="height:${Math.round(v / max * 140)}px"></i>${date(new Date(2026, 5 + i, 1), { month:"short" })}</div>`).join("")}
+          ${REVENUE.map((v, i) => `<div class="bar"><b>${money(v, { notation:"compact", maximumFractionDigits:1 })}</b><i style="height:${Math.round(v / max * 140)}px;--i:${i}"></i>${date(new Date(2026, 5 + i, 1), { month:"short" })}</div>`).join("")}
         </div></div>
         <div class="card"><h3>${T("activity.title")}</h3><ul class="feed">
-          ${ACTIVITY.map(a => `<li><span class="dot ${a[0]}"></span><div>${actText(a)}<small>${ago(a[3])}</small></div></li>`).join("")}
+          ${ACTIVITY.map((a, i) => `<li style="--i:${i}"><span class="dot ${a[0]}"></span><div>${actText(a)}<small>${ago(a[3])}</small></div></li>`).join("")}
         </ul></div>
       </div>`;
   },
@@ -312,7 +340,7 @@ function shell() {
     .map(v => `<a href="#${v}" class="${S.view === v ? "on" : ""}">${icon(v)}${T("nav." + v)}</a>`).join("");
   const menu = LANGS.map(l => `<button data-lang="${l.code}" class="${l.code === S.lang ? "on" : ""}" dir="${l.rtl ? "rtl" : "ltr"}"><span>${l.name}<br><small>${l.en}</small></span><span class="pct">${Math.round(coverage(l.code) * 100)}%</span></button>`).join("");
   return `<div class="app">
-    <aside><div class="logo"><b>L</b>Ledgerly</div>${nav}<div class="plan">${T("top.plan")}<span>priya@ledgerly.app</span></div></aside>
+    <aside><svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path fill="url(#bg1)" d="M44.7-60.5C57.1-52.4 66.1-38.6 70.6-23.4 75.1-8.2 75.1 8.4 69.3 22.4 63.5 36.4 51.9 47.8 38.4 56.6 24.9 65.4 9.5 71.6-6.2 72.4-21.9 73.2-37.9 68.6-50.5 59-63.1 49.4-72.3 34.8-75.6 19-78.9 3.2-76.3-13.8-68.6-27.5-60.9-41.2-48.1-51.6-34.4-59.4-20.7-67.2-6.1-72.4 8.3-72.2 22.7-72 32.3-68.6 44.7-60.5Z" transform="translate(100 100)"/></svg><div class="logo"><b>L</b>Ledgerly</div>${nav}<div class="plan">${T("top.plan")}<span>priya@ledgerly.app</span></div></aside>
     <main>
       <div class="topbar">
         <div class="search">${icon("search")}<input id="search" type="search" value="${esc(S.q)}" placeholder="${esc(t("top.search"))}"></div>
@@ -320,19 +348,45 @@ function shell() {
         <div class="lang"><button id="langBtn" aria-haspopup="true" aria-label="${esc(t("top.language"))}">${icon("globe")}${L().name}</button><div class="menu" id="menu">${menu}</div></div>
         <div class="avatar">P</div>
       </div>
-      <div class="view" id="view"></div>
+      <div class="stage">
+        <div class="waves" aria-hidden="true"><svg viewBox="0 0 1440 240" preserveAspectRatio="none">
+          <path d="M0 0H1440V150C1320 175 1200 190 1080 170C960 150 840 95 720 100C600 105 480 170 360 180C240 190 120 150 0 130Z" fill="#e6e9ff"/>
+          <path class="w2" d="M0 0H1440V105C1300 130 1180 140 1050 120C920 100 820 60 700 65C580 70 470 125 340 135C210 145 100 110 0 95Z" fill="#d3d8ff" opacity=".8"/>
+          <path class="w3" d="M0 0H1440V60C1310 80 1190 88 1060 75C930 62 830 35 710 38C590 41 480 78 350 85C220 92 110 70 0 58Z" fill="#bcc3fd" opacity=".55"/>
+        </svg></div>
+        <div class="view" id="view"></div>
+      </div>
     </main></div>`;
 }
-const renderView = () => { document.getElementById("view").innerHTML = (VIEWS[S.view] || VIEWS.dashboard)() + `<p class="note">${T("footer.note")}</p>`; };
-function render() {
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// AnimatedNumber-style count-up, re-formatted in the current locale every frame
+function countUp(el) {
+  const to = +el.dataset.to, fmt = el.dataset.kind === "money" ? money : num, t0 = performance.now();
+  const step = now => { const p = Math.min(1, (now - t0) / 900); el.textContent = fmt(Math.round(to * (1 - (1 - p) ** 3))); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+// anim=false for in-page updates (filters, search, language swap) so content doesn't replay its entrance
+function renderView(anim = false) {
+  const v = document.getElementById("view");
+  v.innerHTML = (VIEWS[S.view] || VIEWS.dashboard)() + `<p class="note">${T("footer.note")}</p>`;
+  document.body.classList.toggle("still", !anim);
+  v.querySelectorAll(".card").forEach((c, i) => c.style.setProperty("--i", i));
+  if (anim && !calm()) v.querySelectorAll("[data-to]").forEach(countUp);
+}
+function render(anim = true) {
   D = dictFor(S.lang);
   document.documentElement.lang = S.lang;
   document.documentElement.dir = L().rtl ? "rtl" : "ltr";
   document.getElementById("app").innerHTML = shell();
-  renderView();
+  renderView(anim);
 }
 function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2200); }
-function setLang(code) { S.lang = code; localStorage.setItem("lang", code); render(); toast(t("msg.langChanged")); }
+function setLang(code) {
+  S.lang = code; localStorage.setItem("lang", code);
+  const go = () => render(false);
+  document.startViewTransition && !calm() ? document.startViewTransition(go) : go();   // native crossfade between languages
+  toast(t("msg.langChanged"));
+}
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
@@ -343,7 +397,7 @@ document.addEventListener("click", e => {
   if (el.dataset.lang) return setLang(el.dataset.lang);
   if (el.dataset.filter) { S.filter = el.dataset.filter; return renderView(); }
   if (el.dataset.go) return void (location.hash = el.dataset.go);
-  if (el.id === "reset") { delete overrides[S.lang]; localStorage.setItem("overrides", JSON.stringify(overrides)); return render(); }
+  if (el.id === "reset") { delete overrides[S.lang]; localStorage.setItem("overrides", JSON.stringify(overrides)); return render(false); }
   if (el.id === "download") {
     const out = Object.fromEntries(rowsFor(S.lang).filter(k => D[k]).map(k => [k, D[k]]));
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type:"application/json" })), download: `${S.lang}.json` });
@@ -359,7 +413,7 @@ document.addEventListener("change", e => {
   const el = e.target;
   if (el.id === "missingOnly") { S.missingOnly = el.checked; return renderView(); }
   if (el.id === "setLang") return setLang(el.value);
-  if (el.id === "setCur") { S.currency = el.value; localStorage.setItem("currency", el.value); render(); return toast(t("msg.saved")); }
+  if (el.id === "setCur") { S.currency = el.value; localStorage.setItem("currency", el.value); render(false); return toast(t("msg.saved")); }
   if (el.dataset.key) {
     // save edit without re-rendering the table (keeps focus); only coverage refreshes now, other text on next render
     const o = overrides[S.lang] ||= {};
